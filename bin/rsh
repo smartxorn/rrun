@@ -8,7 +8,7 @@
 # Web_site:   http://isene.com/
 # Github:     https://github.com/isene/rsh
 # License:    Public domain
-@version    = "3.6.3" # Polish: Config persistence, aligned display, smart completion space management
+@version    = "3.6.8" # Fix: cd now works in && chained commands
 
 # MODULES, CLASSES AND EXTENSIONS
 class String # Add coloring to strings (with escaping for Readline)
@@ -3029,11 +3029,25 @@ def execute_conditional(cmd_line)
         end
       end
     else
-      # Execute the command
-      success = system(part)
+      # Execute the command - handle cd as built-in
+      if part =~ /^cd\s+(.+)$/ || part == "cd"
+        dir = $1 || Dir.home
+        dir = dir.sub(/^~/, Dir.home)
+        if Dir.exist?(dir)
+          Dir.chdir(dir)
+          success = true
+          @last_exit = 0
+        else
+          puts " cd: no such directory: #{dir}"
+          success = false
+          @last_exit = 1
+        end
+      else
+        success = system(part)
+        @last_exit = $?.exitstatus
+        puts " Command failed: #{part} (exit #{@last_exit})" unless success
+      end
       result = success
-      @last_exit = $?.exitstatus
-      puts " Command failed: #{part} (exit #{@last_exit})" unless success
     end
   end
 
